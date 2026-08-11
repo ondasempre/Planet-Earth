@@ -16,10 +16,13 @@ class InferenceEngine(Protocol):
 
 Nella demo, questa interfaccia è soddisfatta da `LocalMicroGPTEngine`: un
 piccolo modello Transformer addestrato e mai uscito dal disco dell'utente.
+Per un'AI privata più capace, sempre locale, la stessa interfaccia è
+soddisfatta da `OllamaEngine`, che parla con un modello (Llama, Mistral,
+Qwen, ...) servito da [Ollama](https://ollama.com) sulla stessa macchina.
 In produzione, la stessa interfaccia è soddisfatta da `RemoteScalableEngine`,
 che chiama un endpoint HTTP scalabile. **Il codice applicativo (CLI, API,
 eventuale frontend) non cambia**: cambia solo la configurazione
-(`AI_ENGINE=local` vs `AI_ENGINE=remote`).
+(`AI_ENGINE=local` vs `AI_ENGINE=ollama` vs `AI_ENGINE=remote`).
 
 Questo è il punto centrale della proposta tecnica: sviluppo locale gratuito e
 privato, stesso contratto di interfaccia in produzione su cloud.
@@ -34,6 +37,21 @@ Utente → CLI / API locale (FastAPI, un processo) → LocalMicroGPTEngine → m
 - Il modello è piccolo e addestrabile in pochi minuti su CPU (vedi `local_ai/train.py`).
 - Perfetto per: sviluppo, test, privacy totale, ambienti offline o air-gapped,
   settori regolamentati (sanità, finanza, legale, difesa).
+
+## 2bis. Un'AI privata più capace: `OllamaEngine`
+
+```
+Utente → CLI / API locale (FastAPI) → OllamaEngine → Ollama (localhost:11434) → modello sul disco
+```
+
+Stesso principio della modalità locale — nessun dato lascia la macchina —
+ma con modelli open source molto più capaci del MicroGPT didattico (Llama,
+Mistral, Qwen, ...), scaricati e gestiti da [Ollama](https://ollama.com).
+Ollama espone una API HTTP locale minimale (`POST /api/generate`);
+`OllamaEngine` (`local_ai/engine.py`) la chiama e restituisce il testo
+generato, dietro la stessa interfaccia `InferenceEngine` usata da
+`LocalMicroGPTEngine`. Attivabile con `AI_ENGINE=ollama` (vedi README),
+oppure con `docker compose up`, che avvia Ollama e l'API già collegati.
 
 ## 3. Primo passo di scala: containerizzazione
 
@@ -149,6 +167,7 @@ L'interfaccia applicativa resta identica.
 | Fase | Dove gira | Motore | Scala |
 |---|---|---|---|
 | Sviluppo / demo | PC dell'utente | `LocalMicroGPTEngine` | 1 utente |
+| AI privata, uso reale | PC dell'utente, via Ollama | `OllamaEngine` | 1 utente |
 | Piccolo team / self-hosted | Server aziendale, container Docker | stesso motore, containerizzato | decine di utenti |
 | Prodotto cloud | Kubernetes, GPU dedicate | vLLM/TGI/Triton dietro `RemoteScalableEngine` | migliaia di utenti, multi-tenant |
 | Enterprise | Cluster/VPC dedicato per cliente | come sopra, isolamento fisico | SLA dedicati |
