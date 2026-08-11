@@ -96,12 +96,12 @@ prodotto — riducendo il time-to-market e il rischio tecnico per i clienti.
 
 **Oggi (MVP tecnico, in questo repository):**
 - Motore di AI addestrabile ed eseguibile interamente in locale.
+- Integrazione con Ollama per eseguire in locale veri modelli open source
+  (Llama, Mistral, Qwen, ...), con selezione automatica del motore.
 - CLI di chat e API HTTP locale, containerizzata con Docker.
 - Astrazione del motore già pronta per puntare a un endpoint cloud.
 
 **Prossimi passi:**
-- [ ] Integrazione con motori locali più capaci (Llama/Mistral/Qwen via
-      Ollama o llama.cpp) accanto al motore didattico incluso.
 - [ ] Interfaccia web di chat.
 - [ ] Retrieval-Augmented Generation su documenti del cliente.
 - [ ] Servizio cloud gestito (beta chiusa): deployment su Kubernetes con

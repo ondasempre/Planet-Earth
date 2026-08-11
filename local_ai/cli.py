@@ -12,6 +12,7 @@ from local_ai.engine import get_engine
 def main() -> None:
     print("Planet-Earth — AI locale (digita 'exit' per uscire)\n")
     engine = get_engine()
+    print(f"Motore attivo: {engine.describe()}\n")
 
     while True:
         try:

@@ -36,7 +36,7 @@ class GenerateResponse(BaseModel):
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "engine": _engine().describe()}
 
 
 @app.post("/v1/generate", response_model=GenerateResponse)

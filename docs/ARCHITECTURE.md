@@ -14,17 +14,27 @@ class InferenceEngine(Protocol):
     def generate(self, prompt: str, max_new_tokens: int = 200) -> str: ...
 ```
 
-Nella demo, questa interfaccia è soddisfatta da `LocalMicroGPTEngine`: un
-piccolo modello Transformer addestrato e mai uscito dal disco dell'utente.
-In produzione, la stessa interfaccia è soddisfatta da `RemoteScalableEngine`,
-che chiama un endpoint HTTP scalabile. **Il codice applicativo (CLI, API,
-eventuale frontend) non cambia**: cambia solo la configurazione
-(`AI_ENGINE=local` vs `AI_ENGINE=remote`).
+Tre implementazioni concrete soddisfano questa interfaccia, a complessità
+crescente:
+
+- `LocalMicroGPTEngine` — il modello didattico incluso nel repository,
+  addestrato e mai uscito dal disco dell'utente.
+- `OllamaEngine` — un vero LLM (Llama, Mistral, Qwen, ...) servito da
+  [Ollama](https://ollama.com) in esecuzione sul PC dell'utente, via la sua
+  API HTTP locale (`http://localhost:11434`). Stessa privacy del motore
+  didattico, ma qualità di produzione.
+- `RemoteScalableEngine` — un endpoint HTTP scalabile in cloud.
+
+**Il codice applicativo (CLI, API, eventuale frontend) non cambia** al
+variare del motore: cambia solo la configurazione
+(`AI_ENGINE=auto|ollama|microgpt|remote`). Il valore di default, `auto`,
+usa Ollama se lo trova in esecuzione e ripiega altrimenti sul motore
+didattico — così la demo funziona sia con sia senza Ollama installato.
 
 Questo è il punto centrale della proposta tecnica: sviluppo locale gratuito e
 privato, stesso contratto di interfaccia in produzione su cloud.
 
-## 2. Modalità locale (oggi, nella demo)
+## 2. Modalità locale, didattica (oggi, nella demo "zero dipendenze")
 
 ```
 Utente → CLI / API locale (FastAPI, un processo) → LocalMicroGPTEngine → modello sul disco
@@ -33,7 +43,25 @@ Utente → CLI / API locale (FastAPI, un processo) → LocalMicroGPTEngine → m
 - Un solo processo, nessuna rete esterna necessaria dopo l'installazione.
 - Il modello è piccolo e addestrabile in pochi minuti su CPU (vedi `local_ai/train.py`).
 - Perfetto per: sviluppo, test, privacy totale, ambienti offline o air-gapped,
-  settori regolamentati (sanità, finanza, legale, difesa).
+  settori regolamentati (sanità, finanza, legale, difesa), o semplicemente
+  per capire come funziona la pipeline senza installare nient'altro.
+
+## 2bis. Modalità locale, con un vero LLM (Ollama)
+
+```
+Utente → CLI / API locale (FastAPI, un processo) → OllamaEngine → Ollama (localhost:11434) → Llama/Mistral/Qwen/...
+```
+
+- Stessa privacy e stesso funzionamento offline della modalità didattica,
+  ma con la qualità di un vero modello linguistico di grandi dimensioni.
+- Ollama gestisce lui stesso il download, la quantizzazione e il serving
+  locale del modello scelto (`ollama pull <modello>`).
+- `OllamaEngine` (`local_ai/engine.py`) è un client HTTP verso l'API REST di
+  Ollama (`POST /api/generate`): nessuna dipendenza aggiuntiva oltre a
+  `httpx`, già presente nel progetto.
+- Questo è, di fatto, l'MVP della "modalità locale di prodotto": l'utente
+  installa Ollama una volta, sceglie il modello che preferisce, e il resto
+  dell'applicazione (CLI, API) funziona senza modifiche.
 
 ## 3. Primo passo di scala: containerizzazione
 
@@ -47,6 +75,13 @@ docker run -p 8000:8000 planet-earth-ai
 
 La stessa immagine può girare su un laptop, su un server aziendale on-prem,
 o come pod in un cluster Kubernetes.
+
+> Nota: il `Dockerfile` incluso containerizza il motore didattico
+> (`AI_ENGINE=microgpt`), perché è autosufficiente. Anche Ollama offre
+> un'immagine Docker ufficiale (`ollama/ollama`): per una modalità locale
+> "vero LLM" completamente containerizzata è sufficiente eseguire i due
+> container insieme (es. con docker-compose) e puntare `OLLAMA_HOST` al
+> servizio Ollama.
 
 ## 4. Scala orizzontale: da un container a un cluster
 
@@ -139,16 +174,20 @@ Per servire più clienti (tipico di un prodotto SaaS B2B):
 Il modello della demo (`local_ai/model.py`) è intenzionalmente piccolo e
 a livello di carattere: si addestra in pochi minuti su CPU e non richiede
 di scaricare pesi pre-addestrati, così la demo funziona ovunque, anche
-offline. In produzione, `RemoteScalableEngine` punterebbe a un servizio che
-carica modelli open source (Llama, Mistral, Qwen, ecc.) o modelli
-proprietari fine-tuned sui dati del cliente, serviti tramite vLLM/TGI/Triton.
-L'interfaccia applicativa resta identica.
+offline. `OllamaEngine` sostituisce questo modello giocattolo con un vero
+LLM open source (Llama, Mistral, Qwen, ecc.), scaricato e servito da Ollama
+sullo stesso PC. In produzione, `RemoteScalableEngine` punta invece a un
+servizio che carica gli stessi modelli open source, o modelli proprietari
+fine-tuned sui dati del cliente, serviti tramite vLLM/TGI/Triton su un
+cluster con GPU dedicate. L'interfaccia applicativa resta identica in tutti
+e tre i casi.
 
 ## 8. Riepilogo del percorso di scala
 
 | Fase | Dove gira | Motore | Scala |
 |---|---|---|---|
-| Sviluppo / demo | PC dell'utente | `LocalMicroGPTEngine` | 1 utente |
-| Piccolo team / self-hosted | Server aziendale, container Docker | stesso motore, containerizzato | decine di utenti |
+| Sviluppo / demo didattica | PC dell'utente | `LocalMicroGPTEngine` | 1 utente |
+| Uso locale reale | PC dell'utente + Ollama | `OllamaEngine` | 1 utente, qualità da vero LLM |
+| Piccolo team / self-hosted | Server aziendale, container Docker | motore containerizzato (microgpt o Ollama in container) | decine di utenti |
 | Prodotto cloud | Kubernetes, GPU dedicate | vLLM/TGI/Triton dietro `RemoteScalableEngine` | migliaia di utenti, multi-tenant |
 | Enterprise | Cluster/VPC dedicato per cliente | come sopra, isolamento fisico | SLA dedicati |
