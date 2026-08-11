@@ -14,11 +14,6 @@ import os
 from pathlib import Path
 from typing import Protocol
 
-import torch
-
-from local_ai.model import MicroGPT, MicroGPTConfig
-from local_ai.tokenizer import CharTokenizer
-
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -27,13 +22,22 @@ class InferenceEngine(Protocol):
 
 
 class LocalMicroGPTEngine:
-    """Esegue interamente sul PC dell'utente: nessuna chiamata di rete."""
+    """Esegue interamente sul PC dell'utente: nessuna chiamata di rete.
+
+    torch e il modello sono importati qui, non a livello di modulo, cosi'
+    chi usa solo `OllamaEngine` non deve installare PyTorch.
+    """
 
     def __init__(
         self,
         checkpoint: Path = ROOT / "checkpoints" / "microgpt.pt",
         vocab: Path = ROOT / "checkpoints" / "vocab.json",
     ):
+        import torch
+
+        from local_ai.model import MicroGPT, MicroGPTConfig
+        from local_ai.tokenizer import CharTokenizer
+
         if not checkpoint.exists() or not vocab.exists():
             raise FileNotFoundError(
                 "Checkpoint non trovato. Esegui prima: python -m local_ai.train"
@@ -48,10 +52,53 @@ class LocalMicroGPTEngine:
         self.model.eval()
 
     def generate(self, prompt: str, max_new_tokens: int = 200) -> str:
+        import torch
+
         ids = self.tokenizer.encode(prompt) or self.tokenizer.encode(" ")
         idx = torch.tensor([ids], dtype=torch.long, device=self.device)
         out = self.model.generate(idx, max_new_tokens=max_new_tokens)
         return self.tokenizer.decode(out[0].tolist())
+
+
+class OllamaEngine:
+    """Modello locale piu' capace (Llama/Mistral/Qwen/...) servito da Ollama.
+
+    Ollama (https://ollama.com) scarica ed esegue i pesi del modello
+    interamente sul PC dell'utente e li espone su una API HTTP locale
+    (di default `http://localhost:11434`). Nessun prompt lascia la
+    macchina: e' la via per avere un'AI privata piu' capace del MicroGPT
+    didattico, restando dietro la stessa interfaccia `InferenceEngine`.
+
+    Richiede che Ollama sia installato e in esecuzione, e che il modello
+    scelto sia gia' stato scaricato, es.:
+        ollama pull llama3.2
+    """
+
+    def __init__(
+        self,
+        model: str | None = None,
+        host: str | None = None,
+        timeout: float = 120.0,
+    ):
+        self.model = model or os.getenv("OLLAMA_MODEL", "llama3.2")
+        self.host = (host or os.getenv("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")
+        self.timeout = timeout
+
+    def generate(self, prompt: str, max_new_tokens: int = 200) -> str:
+        import httpx
+
+        response = httpx.post(
+            f"{self.host}/api/generate",
+            json={
+                "model": self.model,
+                "prompt": prompt,
+                "stream": False,
+                "options": {"num_predict": max_new_tokens},
+            },
+            timeout=self.timeout,
+        )
+        response.raise_for_status()
+        return response.json()["response"]
 
 
 class RemoteScalableEngine:
@@ -90,6 +137,7 @@ def get_engine() -> InferenceEngine:
     """Seleziona il motore in base alla configurazione (env var AI_ENGINE).
 
     AI_ENGINE=local (default) -> LocalMicroGPTEngine, gira sul PC.
+    AI_ENGINE=ollama          -> OllamaEngine, modello locale piu' capace via Ollama.
     AI_ENGINE=remote          -> RemoteScalableEngine, richiede AI_REMOTE_ENDPOINT.
     """
 
@@ -97,6 +145,9 @@ def get_engine() -> InferenceEngine:
 
     if engine_kind == "local":
         return LocalMicroGPTEngine()
+
+    if engine_kind == "ollama":
+        return OllamaEngine(model=os.getenv("OLLAMA_MODEL"), host=os.getenv("OLLAMA_HOST"))
 
     if engine_kind == "remote":
         endpoint = os.getenv("AI_REMOTE_ENDPOINT")

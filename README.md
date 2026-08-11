@@ -35,12 +35,13 @@ dipendenze da servizi esterni:
 - **`Dockerfile`** — containerizza il motore, primo passo verso il deploy su
   server o cluster.
 
-> Il modello incluso è intenzionalmente piccolo e didattico: si addestra in
-> pochi minuti su CPU e non richiede di scaricare pesi pre-addestrati da
-> internet, così la demo funziona ovunque, anche offline. La stessa
-> architettura (`InferenceEngine`) è pensata per ospitare, in un secondo
-> momento, modelli locali più capaci (es. tramite Ollama/llama.cpp) o un
-> vero endpoint cloud in produzione — vedi `docs/ARCHITECTURE.md`.
+> Il modello incluso di default è intenzionalmente piccolo e didattico: si
+> addestra in pochi minuti su CPU e non richiede di scaricare pesi
+> pre-addestrati da internet, così la demo funziona ovunque, anche offline.
+> La stessa architettura (`InferenceEngine`) ospita già, in alternativa,
+> modelli locali più capaci tramite Ollama (`OllamaEngine`, vedi sotto) o un
+> vero endpoint cloud in produzione (`RemoteScalableEngine`) — vedi
+> `docs/ARCHITECTURE.md`.
 
 ## Quickstart
 
@@ -73,11 +74,43 @@ docker build -t planet-earth-ai .
 docker run -p 8000:8000 planet-earth-ai
 ```
 
+### Modalità Ollama (modello locale più capace)
+
+Il MicroGPT incluso è una demo didattica. Per un'AI privata più capace,
+sempre interamente sul tuo PC, puoi collegare un modello servito da
+[Ollama](https://ollama.com) (Llama, Mistral, Qwen, ecc.):
+
+```bash
+# 1. Installa Ollama (https://ollama.com/download) e scarica un modello
+ollama pull llama3.2
+
+# 2. Punta Planet-Earth a Ollama invece che al MicroGPT
+export AI_ENGINE=ollama
+export OLLAMA_MODEL=llama3.2        # opzionale, default: llama3.2
+export OLLAMA_HOST=http://localhost:11434  # opzionale, default mostrato
+
+# 3. Chatta o avvia l'API come prima: userà Ollama sotto il cofano
+python -m local_ai.cli
+uvicorn local_ai.api:app --reload
+```
+
+Oppure, con Docker Compose, per avviare in un colpo solo sia Ollama sia
+l'API di Planet-Earth già collegata ad esso:
+
+```bash
+docker compose up
+docker compose exec ollama ollama pull llama3.2   # una tantum, scarica il modello
+```
+
+Anche in questa modalità nessun prompt lascia la tua macchina: Ollama gira
+in locale (o nel container accanto), non è un servizio cloud.
+
 ## Architettura in breve
 
 ```
-Locale (oggi)     Client → CLI/API locale → LocalMicroGPTEngine → modello sul disco
-Cloud (scala)     Client → API gateway → RemoteScalableEngine → cluster K8s (vLLM/TGI) con GPU
+Locale, didattico   Client → CLI/API locale → LocalMicroGPTEngine → modello sul disco
+Locale, capace      Client → CLI/API locale → OllamaEngine → Ollama (Llama/Mistral/Qwen) sul disco
+Cloud (scala)       Client → API gateway → RemoteScalableEngine → cluster K8s (vLLM/TGI) con GPU
 ```
 
 Stessa interfaccia applicativa (`InferenceEngine.generate(prompt)`), motore
@@ -108,7 +141,7 @@ planet-earth/
 │   ├── model.py       # architettura del modello (MicroGPT)
 │   ├── tokenizer.py    # tokenizer a livello di carattere
 │   ├── train.py          # script di addestramento locale
-│   ├── engine.py           # astrazione locale/cloud
+│   ├── engine.py           # astrazione locale/Ollama/cloud
 │   ├── cli.py                # chat da terminale
 │   └── api.py                  # API HTTP locale
 ├── data/corpus.txt      # corpus di addestramento della demo
@@ -118,6 +151,7 @@ planet-earth/
 │   └── BUSINESS_PROPOSAL.md
 ├── tests/
 ├── Dockerfile
+├── docker-compose.yml    # app + Ollama, collegati automaticamente
 └── requirements.txt
 ```
 
@@ -126,7 +160,7 @@ planet-earth/
 - [x] Motore di AI addestrabile ed eseguibile interamente in locale
 - [x] CLI e API HTTP locali
 - [x] Containerizzazione (Dockerfile)
-- [ ] Integrazione con modelli locali più capaci (Llama/Mistral/Qwen via Ollama)
+- [x] Integrazione con modelli locali più capaci (Llama/Mistral/Qwen via Ollama)
 - [ ] Interfaccia web di chat
 - [ ] RAG (Retrieval-Augmented Generation) su documenti personali
 - [ ] Deployment cloud multi-tenant di riferimento (Kubernetes + vLLM)
