@@ -1,121 +1,135 @@
 # Planet-Earth
 
-Un progetto per costruire e far girare una AI **in locale sul proprio PC**, senza dipendere da servizi cloud esterni: privacy dei dati, nessun costo per token, funzionamento anche offline.
+AI eseguibile **in locale sul proprio PC** — privata, gratuita, offline — con
+un'architettura pensata fin dall'inizio per scalare verso un servizio cloud
+professionale quando serve. Questo repository contiene una demo funzionante
+del motore di inferenza locale, più la documentazione tecnica e di business
+per portare l'idea a un vero prodotto.
 
 ## Indice
 
-- [Obiettivo del progetto](#obiettivo-del-progetto)
-- [Perché una AI locale](#perché-una-ai-locale)
-- [Requisiti hardware](#requisiti-hardware)
-- [Requisiti software](#requisiti-software)
-- [Installazione](#installazione)
-- [Utilizzo](#utilizzo)
+- [Cosa contiene questo repository](#cosa-contiene-questo-repository)
+- [Quickstart](#quickstart)
+- [Architettura in breve](#architettura-in-breve)
+- [Documentazione](#documentazione)
+- [Requisiti](#requisiti)
 - [Struttura del progetto](#struttura-del-progetto)
-- [Modelli supportati](#modelli-supportati)
 - [Roadmap](#roadmap)
-- [Contribuire](#contribuire)
 - [Licenza](#licenza)
 
-## Obiettivo del progetto
+## Cosa contiene questo repository
 
-Planet-Earth nasce per rendere semplice l'esecuzione di modelli di intelligenza artificiale direttamente sul proprio computer, senza inviare dati a server terzi. L'idea è avere un ambiente riproducibile che permetta di:
+Una demo end-to-end di AI locale, scritta in Python/PyTorch, senza
+dipendenze da servizi esterni:
 
-- scaricare ed eseguire modelli open source (LLM, modelli di visione, audio, ecc.);
-- interagire con l'AI tramite interfaccia a riga di comando e/o web locale;
-- mantenere il pieno controllo su dati, prompt e output;
-- funzionare anche senza connessione internet, una volta scaricato il modello.
+- **`local_ai/model.py`** — un piccolo Transformer decoder-only a livello di
+  carattere ("MicroGPT"), addestrabile in pochi minuti su CPU.
+- **`local_ai/train.py`** — addestra il modello sul corpus locale
+  (`data/corpus.txt`) e salva un checkpoint.
+- **`local_ai/engine.py`** — l'astrazione chiave del progetto: una singola
+  interfaccia `InferenceEngine`, soddisfatta oggi da un motore locale e
+  domani da un endpoint cloud scalabile, senza cambiare il resto del codice.
+- **`local_ai/cli.py`** — chat da terminale con il motore locale.
+- **`local_ai/api.py`** — API HTTP (FastAPI) per integrare l'AI locale in
+  altre applicazioni.
+- **`Dockerfile`** — containerizza il motore, primo passo verso il deploy su
+  server o cluster.
 
-## Perché una AI locale
+> Il modello incluso è intenzionalmente piccolo e didattico: si addestra in
+> pochi minuti su CPU e non richiede di scaricare pesi pre-addestrati da
+> internet, così la demo funziona ovunque, anche offline. La stessa
+> architettura (`InferenceEngine`) è pensata per ospitare, in un secondo
+> momento, modelli locali più capaci (es. tramite Ollama/llama.cpp) o un
+> vero endpoint cloud in produzione — vedi `docs/ARCHITECTURE.md`.
 
-- **Privacy**: nessun dato lascia il tuo computer.
-- **Costo zero per l'uso**: nessuna fattura a consumo/token dopo il setup iniziale.
-- **Offline**: una volta scaricato il modello, funziona anche senza rete.
-- **Controllo**: puoi scegliere, modificare e versionare i modelli che usi.
-- **Apprendimento**: ottimo modo per capire come funzionano davvero gli LLM.
-
-## Requisiti hardware
-
-I requisiti dipendono dalla dimensione del modello scelto:
-
-| Dimensione modello | RAM consigliata | GPU | Note |
-|---|---|---|---|
-| ~3B parametri | 8 GB | non necessaria | va bene anche su CPU |
-| ~7-8B parametri | 16 GB | consigliata (6+ GB VRAM) | usabile su CPU ma più lento |
-| ~13B parametri | 32 GB | consigliata (8+ GB VRAM) | |
-| 30B+ parametri | 64 GB+ | necessaria (16+ GB VRAM) | uso avanzato |
-
-> I modelli quantizzati (es. formato GGUF a 4/5 bit) riducono molto i requisiti di RAM/VRAM a scapito di una piccola perdita di qualità.
-
-## Requisiti software
-
-- Sistema operativo: Windows, macOS o Linux
-- [Ollama](https://ollama.com) oppure [LM Studio](https://lmstudio.ai) oppure [llama.cpp](https://github.com/ggerganov/llama.cpp) come motore di inferenza
-- Python 3.10+ (se si usano script/interfacce custom)
-- Git
-
-## Installazione
-
-Esempio con **Ollama** (il metodo più semplice per iniziare):
+## Quickstart
 
 ```bash
-# 1. Installa Ollama (Linux/macOS)
-curl -fsSL https://ollama.com/install.sh | sh
-
-# 2. Scarica un modello
-ollama pull llama3.2
-
-# 3. Avvia una conversazione
-ollama run llama3.2
-```
-
-Clona questo repository per gli script e le configurazioni del progetto:
-
-```bash
+# 1. Clona il repository
 git clone https://github.com/ondasempre/planet-earth.git
 cd planet-earth
+
+# 2. Crea un ambiente virtuale e installa le dipendenze
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. Addestra il modello locale (circa 1-2 minuti su CPU)
+python -m local_ai.train
+
+# 4. Chatta con l'AI, interamente in locale
+python -m local_ai.cli
+
+# In alternativa, avvia l'API HTTP locale
+uvicorn local_ai.api:app --reload
+# poi: curl -X POST localhost:8000/v1/generate -H "Content-Type: application/json" \
+#        -d '{"prompt": "Planet-Earth", "max_new_tokens": 100}'
 ```
 
-## Utilizzo
+Con Docker:
 
-Dopo l'installazione puoi:
+```bash
+docker build -t planet-earth-ai .
+docker run -p 8000:8000 planet-earth-ai
+```
 
-- interagire con il modello via terminale (`ollama run <modello>`);
-- esporre un'API locale compatibile OpenAI per collegare altre applicazioni;
-- usare un'interfaccia web locale (es. [Open WebUI](https://github.com/open-webui/open-webui)) per una chat simile a ChatGPT ma completamente offline.
+## Architettura in breve
+
+```
+Locale (oggi)     Client → CLI/API locale → LocalMicroGPTEngine → modello sul disco
+Cloud (scala)     Client → API gateway → RemoteScalableEngine → cluster K8s (vLLM/TGI) con GPU
+```
+
+Stessa interfaccia applicativa (`InferenceEngine.generate(prompt)`), motore
+intercambiabile via configurazione (`AI_ENGINE=local` / `AI_ENGINE=remote`).
+Dettagli completi, incluso un esempio di deployment Kubernetes con
+autoscaling, in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Documentazione
+
+- **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — come si passa dal
+  motore locale a un servizio cloud scalabile e multi-tenant: containerizzazione,
+  Kubernetes, model serving (vLLM/TGI/Triton), autoscaling, osservabilità.
+- **[`docs/BUSINESS_PROPOSAL.md`](docs/BUSINESS_PROPOSAL.md)** — proposta di
+  business pensata per una startup: problema, soluzione, segmenti di mercato,
+  modello di pricing a livelli, differenziazione competitiva, roadmap.
+
+## Requisiti
+
+- Python 3.10+
+- ~500 MB di spazio libero (dipendenze, principalmente PyTorch)
+- Nessuna GPU necessaria per la demo locale (funziona su CPU)
 
 ## Struttura del progetto
 
 ```
 planet-earth/
-├── README.md
-├── models/        # configurazioni/riferimenti ai modelli utilizzati
-├── scripts/        # script di setup e automazione
-└── docs/            # documentazione aggiuntiva
+├── local_ai/
+│   ├── model.py       # architettura del modello (MicroGPT)
+│   ├── tokenizer.py    # tokenizer a livello di carattere
+│   ├── train.py          # script di addestramento locale
+│   ├── engine.py           # astrazione locale/cloud
+│   ├── cli.py                # chat da terminale
+│   └── api.py                  # API HTTP locale
+├── data/corpus.txt      # corpus di addestramento della demo
+├── checkpoints/            # modello addestrato (generato da train.py)
+├── docs/
+│   ├── ARCHITECTURE.md
+│   └── BUSINESS_PROPOSAL.md
+├── tests/
+├── Dockerfile
+└── requirements.txt
 ```
-
-> La struttura verrà popolata man mano che il progetto cresce.
-
-## Modelli supportati
-
-Il progetto è pensato per essere agnostico rispetto al modello. Alcuni punti di partenza consigliati:
-
-- **Llama 3.x** (Meta) — generico, buon compromesso qualità/dimensione
-- **Mistral / Mixtral** — leggero e performante
-- **Phi** (Microsoft) — molto compatto, adatto a hardware limitato
-- **Gemma** (Google) — leggero, buone prestazioni
-- **Qwen** — ottimo supporto multilingua
 
 ## Roadmap
 
-- [ ] Script di setup automatico (Ollama + modello di default)
-- [ ] Interfaccia web locale integrata
-- [ ] Supporto RAG (Retrieval-Augmented Generation) su documenti personali
-- [ ] Supporto memoria/contesto persistente tra le sessioni
-- [ ] Guida al fine-tuning locale
-
-## Contribuire
-
-I contributi sono benvenuti! Apri una issue o una pull request con le tue proposte.
+- [x] Motore di AI addestrabile ed eseguibile interamente in locale
+- [x] CLI e API HTTP locali
+- [x] Containerizzazione (Dockerfile)
+- [ ] Integrazione con modelli locali più capaci (Llama/Mistral/Qwen via Ollama)
+- [ ] Interfaccia web di chat
+- [ ] RAG (Retrieval-Augmented Generation) su documenti personali
+- [ ] Deployment cloud multi-tenant di riferimento (Kubernetes + vLLM)
 
 ## Licenza
 
