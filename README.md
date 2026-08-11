@@ -31,7 +31,9 @@ dipendenze da servizi esterni:
   domani da un endpoint cloud scalabile, senza cambiare il resto del codice.
 - **`local_ai/cli.py`** — chat da terminale con il motore locale.
 - **`local_ai/api.py`** — API HTTP (FastAPI) per integrare l'AI locale in
-  altre applicazioni.
+  altre applicazioni, che serve anche l'interfaccia web di chat.
+- **`local_ai/web/index.html`** — chat nel browser, file statico singolo
+  senza dipendenze esterne (funziona offline).
 - **`Dockerfile`** — containerizza il motore, primo passo verso il deploy su
   server o cluster.
 
@@ -61,10 +63,26 @@ python -m local_ai.train
 # 4. Chatta con l'AI, interamente in locale
 python -m local_ai.cli
 
-# In alternativa, avvia l'API HTTP locale
+# In alternativa, avvia l'interfaccia web di chat
 uvicorn local_ai.api:app --reload
-# poi: curl -X POST localhost:8000/v1/generate -H "Content-Type: application/json" \
-#        -d '{"prompt": "Planet-Earth", "max_new_tokens": 100}'
+# poi apri http://localhost:8000 nel browser
+```
+
+### Interfaccia web di chat
+
+Avviando l'API (`uvicorn local_ai.api:app --reload`) e aprendo
+<http://localhost:8000> trovi una chat nel browser: cronologia della
+conversazione, tema chiaro/scuro automatico, indicazione del motore
+attivo. La pagina è un unico file statico senza dipendenze esterne
+(nessuna CDN), quindi funziona anche completamente offline.
+
+La stessa API resta utilizzabile da riga di comando:
+
+```bash
+curl -X POST localhost:8000/v1/generate -H "Content-Type: application/json" \
+  -d '{"prompt": "Planet-Earth", "max_new_tokens": 100}'
+
+curl localhost:8000/v1/engine   # quale motore è attivo
 ```
 
 Con Docker:
@@ -143,7 +161,8 @@ planet-earth/
 │   ├── train.py          # script di addestramento locale
 │   ├── engine.py           # astrazione locale/Ollama/cloud
 │   ├── cli.py                # chat da terminale
-│   └── api.py                  # API HTTP locale
+│   ├── api.py                  # API HTTP locale + serve la chat web
+│   └── web/index.html            # interfaccia web di chat
 ├── data/corpus.txt      # corpus di addestramento della demo
 ├── checkpoints/            # modello addestrato (generato da train.py)
 ├── docs/
@@ -161,7 +180,7 @@ planet-earth/
 - [x] CLI e API HTTP locali
 - [x] Containerizzazione (Dockerfile)
 - [x] Integrazione con modelli locali più capaci (Llama/Mistral/Qwen via Ollama)
-- [ ] Interfaccia web di chat
+- [x] Interfaccia web di chat
 - [ ] RAG (Retrieval-Augmented Generation) su documenti personali
 - [ ] Deployment cloud multi-tenant di riferimento (Kubernetes + vLLM)
 

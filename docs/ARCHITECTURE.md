@@ -14,6 +14,10 @@ class InferenceEngine(Protocol):
     def generate(self, prompt: str, max_new_tokens: int = 200) -> str: ...
 ```
 
+Il contratto prevede che `generate` restituisca **solo il testo generato**,
+senza ripetere il prompt: è ciò che rende i motori davvero intercambiabili
+per chi li consuma (CLI, API, chat web).
+
 Nella demo, questa interfaccia è soddisfatta da `LocalMicroGPTEngine`: un
 piccolo modello Transformer addestrato e mai uscito dal disco dell'utente.
 Per un'AI privata più capace, sempre locale, la stessa interfaccia è
@@ -30,7 +34,7 @@ privato, stesso contratto di interfaccia in produzione su cloud.
 ## 2. Modalità locale (oggi, nella demo)
 
 ```
-Utente → CLI / API locale (FastAPI, un processo) → LocalMicroGPTEngine → modello sul disco
+Utente → chat web / CLI / API locale (FastAPI, un processo) → LocalMicroGPTEngine → modello sul disco
 ```
 
 - Un solo processo, nessuna rete esterna necessaria dopo l'installazione.
