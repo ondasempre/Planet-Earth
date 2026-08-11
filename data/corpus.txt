@@ -1,0 +1,21 @@
+Planet-Earth è un progetto che dimostra come sia possibile costruire ed eseguire una intelligenza artificiale interamente in locale, sul proprio computer, senza dipendere da servizi cloud esterni.
+
+L'obiettivo principale è la privacy: i dati dell'utente non lasciano mai il dispositivo. Il modello viene addestrato localmente su un piccolo corpus di testo e può generare nuovo testo a partire da un prompt, in modo completamente offline.
+
+Un motore di inferenza locale è utile per prototipare rapidamente, per lavorare senza connessione a internet e per rispettare vincoli normativi su dati sensibili, ad esempio nel settore sanitario, finanziario o legale.
+
+Quando un prodotto cresce e serve servire migliaia di utenti in contemporanea, lo stesso motore può essere containerizzato e distribuito su un cluster Kubernetes, con più repliche, bilanciamento del carico e autoscaling automatico in base al traffico.
+
+In un'architettura scalabile, il motore di inferenza locale viene sostituito da un servizio di model serving professionale come vLLM, Text Generation Inference o NVIDIA Triton, in grado di gestire il batching continuo delle richieste e sfruttare al meglio le GPU disponibili.
+
+Il vantaggio chiave di questo approccio è che l'interfaccia applicativa resta identica sia in locale sia in cloud: la stessa API di generazione testo può essere richiamata da un laptop di sviluppo oppure da un cluster di produzione con decine di GPU, semplicemente cambiando la configurazione del motore utilizzato.
+
+Una startup che vuole costruire un prodotto di intelligenza artificiale può quindi partire da un ambiente di sviluppo locale, gratuito e privato, per poi crescere verso una piattaforma cloud multi-tenant con livelli di servizio dedicati per i clienti enterprise.
+
+I modelli linguistici di grandi dimensioni, chiamati anche large language model, funzionano prevedendo la parola o il carattere più probabile che segue un testo dato, un passo alla volta, sulla base di quanto hanno osservato durante l'addestramento.
+
+L'addestramento locale mostrato in questo progetto utilizza un piccolo modello Transformer a livello di carattere, pensato per essere addestrato in pochi minuti su un normale computer, senza bisogno di una scheda grafica dedicata.
+
+In produzione, lo stesso impianto architetturale può caricare modelli molto più grandi e potenti, scaricati da repository pubblici o proprietari, mantenendo la stessa interfaccia di chat e di generazione testo mostrata nella demo locale.
+
+La roadmap del progetto prevede il supporto a modelli open source più capaci, una interfaccia web di chat, il recupero di informazioni da documenti personali tramite tecniche di retrieval, e infine un livello di servizio cloud pensato per i clienti aziendali.
