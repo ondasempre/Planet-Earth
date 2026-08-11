@@ -18,6 +18,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class InferenceEngine(Protocol):
+    """Contratto comune a tutti i motori.
+
+    `generate` restituisce **solo il testo generato**, senza ripetere il
+    prompt: cosi' chi consuma l'interfaccia (CLI, API, chat web) tratta
+    tutti i motori allo stesso modo.
+    """
+
     def generate(self, prompt: str, max_new_tokens: int = 200) -> str: ...
 
 
@@ -57,7 +64,9 @@ class LocalMicroGPTEngine:
         ids = self.tokenizer.encode(prompt) or self.tokenizer.encode(" ")
         idx = torch.tensor([ids], dtype=torch.long, device=self.device)
         out = self.model.generate(idx, max_new_tokens=max_new_tokens)
-        return self.tokenizer.decode(out[0].tolist())
+        # Scarta i token del prompt: si restituisce solo la continuazione,
+        # come fa OllamaEngine (vedi il contratto di InferenceEngine).
+        return self.tokenizer.decode(out[0].tolist()[len(ids) :])
 
 
 class OllamaEngine:
