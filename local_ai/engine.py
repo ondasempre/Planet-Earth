@@ -11,6 +11,7 @@ usa. Vedi docs/ARCHITECTURE.md per il percorso di scala completo.
 from __future__ import annotations
 
 import os
+import platform
 from pathlib import Path
 from typing import Protocol
 
@@ -79,10 +80,12 @@ class OllamaEngine:
         model: str | None = None,
         host: str | None = None,
         timeout: float = 120.0,
+        options: dict | None = None,
     ):
         self.model = model or os.getenv("OLLAMA_MODEL", "llama3.2")
         self.host = (host or os.getenv("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")
         self.timeout = timeout
+        self.options = dict(options or {})
 
     def generate(self, prompt: str, max_new_tokens: int = 200) -> str:
         import httpx
@@ -93,12 +96,63 @@ class OllamaEngine:
                 "model": self.model,
                 "prompt": prompt,
                 "stream": False,
-                "options": {"num_predict": max_new_tokens},
+                "options": {"num_predict": max_new_tokens, **self.options},
             },
             timeout=self.timeout,
         )
         response.raise_for_status()
         return response.json()["response"]
+
+
+MUSE_GLIMMER_DEFAULT_MODEL = "muse-glimmer:30b"
+MUSE_GLIMMER_APPLE_SILICON_MODEL = "muse-glimmer:30b-mlx"
+
+
+def default_muse_glimmer_model() -> str:
+    """Tag Ollama consigliato per questa macchina.
+
+    Su Apple Silicon Ollama serve Muse Glimmer con il motore MLX
+    (`muse-glimmer:30b-mlx`), altrove con il build standard.
+    """
+
+    if platform.system() == "Darwin" and platform.machine() in {"arm64", "aarch64"}:
+        return MUSE_GLIMMER_APPLE_SILICON_MODEL
+    return MUSE_GLIMMER_DEFAULT_MODEL
+
+
+class MuseGlimmerEngine(OllamaEngine):
+    """Muse Glimmer (Meta, 30B, Apache 2.0) eseguito in locale via Ollama.
+
+    Muse Glimmer e' un modello open-weight multimodale pensato per carichi
+    agentici che girano sul dispositivo: contesto oltre i 128K token e
+    function calling nativo. Gira dietro la stessa interfaccia
+    `InferenceEngine` di tutti gli altri motori, quindi CLI e API non
+    cambiano di una riga.
+
+    Rispetto a `OllamaEngine` cambia solo la configurazione di default:
+    il tag del modello (scelto in base alla piattaforma), una finestra di
+    contesto piu' ampia e un timeout piu' generoso, perche' un 30B su CPU
+    o su GPU consumer risponde piu' lentamente di un modello da 3B.
+
+    Installazione (una tantum):
+        ./scripts/install_muse_glimmer.sh
+    oppure, a mano:
+        ollama pull muse-glimmer:30b        # muse-glimmer:30b-mlx su Apple Silicon
+    """
+
+    def __init__(
+        self,
+        model: str | None = None,
+        host: str | None = None,
+        timeout: float | None = None,
+        num_ctx: int | None = None,
+    ):
+        super().__init__(
+            model=model or os.getenv("MUSE_GLIMMER_MODEL") or default_muse_glimmer_model(),
+            host=host,
+            timeout=timeout if timeout is not None else float(os.getenv("MUSE_GLIMMER_TIMEOUT", "300")),
+            options={"num_ctx": num_ctx or int(os.getenv("MUSE_GLIMMER_NUM_CTX", "8192"))},
+        )
 
 
 class RemoteScalableEngine:
@@ -138,6 +192,7 @@ def get_engine() -> InferenceEngine:
 
     AI_ENGINE=local (default) -> LocalMicroGPTEngine, gira sul PC.
     AI_ENGINE=ollama          -> OllamaEngine, modello locale piu' capace via Ollama.
+    AI_ENGINE=muse-glimmer    -> MuseGlimmerEngine, Muse Glimmer 30B in locale via Ollama.
     AI_ENGINE=remote          -> RemoteScalableEngine, richiede AI_REMOTE_ENDPOINT.
     """
 
@@ -148,6 +203,9 @@ def get_engine() -> InferenceEngine:
 
     if engine_kind == "ollama":
         return OllamaEngine(model=os.getenv("OLLAMA_MODEL"), host=os.getenv("OLLAMA_HOST"))
+
+    if engine_kind in {"muse-glimmer", "muse_glimmer", "muse"}:
+        return MuseGlimmerEngine(model=os.getenv("MUSE_GLIMMER_MODEL"), host=os.getenv("OLLAMA_HOST"))
 
     if engine_kind == "remote":
         endpoint = os.getenv("AI_REMOTE_ENDPOINT")

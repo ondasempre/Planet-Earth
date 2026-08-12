@@ -53,6 +53,28 @@ generato, dietro la stessa interfaccia `InferenceEngine` usata da
 `LocalMicroGPTEngine`. Attivabile con `AI_ENGINE=ollama` (vedi README),
 oppure con `docker compose up`, che avvia Ollama e l'API già collegati.
 
+## 2ter. Un'AI agentica sul dispositivo: `MuseGlimmerEngine`
+
+```
+Utente → CLI / API locale (FastAPI) → MuseGlimmerEngine → Ollama → Muse Glimmer 30B sul disco
+```
+
+Il gradino più alto della modalità locale: [Muse Glimmer](https://research.meta.ai/blog/introducing-muse-glimmer-open-agentic-model),
+il modello open-weight da 30B di Meta (Apache 2.0) progettato per carichi
+agentici on-device — multimodale, contesto oltre 128K token, function
+calling nativo. Tecnicamente è servito dalla stessa API di Ollama, quindi
+`MuseGlimmerEngine` è una specializzazione di `OllamaEngine` che cambia
+solo i default: tag del modello scelto per piattaforma, finestra di
+contesto più ampia, timeout più generoso. Attivabile con
+`AI_ENGINE=muse-glimmer`; installazione con
+`./scripts/install_muse_glimmer.sh` (vedi [`MUSE_GLIMMER.md`](MUSE_GLIMMER.md)).
+
+In alternativa i pesi GGUF ufficiali possono essere serviti da llama.cpp,
+che espone una API compatibile OpenAI: in quel caso è `RemoteScalableEngine`
+a parlarci, puntato a `localhost` — lo stesso codice che in produzione
+punta a un cluster vLLM. È la dimostrazione concreta del punto
+architetturale di questo progetto: cambia il motore, non l'applicazione.
+
 ## 3. Primo passo di scala: containerizzazione
 
 Il `Dockerfile` incluso impacchetta lo stesso motore in un'immagine
@@ -168,6 +190,7 @@ L'interfaccia applicativa resta identica.
 |---|---|---|---|
 | Sviluppo / demo | PC dell'utente | `LocalMicroGPTEngine` | 1 utente |
 | AI privata, uso reale | PC dell'utente, via Ollama | `OllamaEngine` | 1 utente |
+| AI agentica on-device | PC dell'utente, Muse Glimmer 30B | `MuseGlimmerEngine` | 1 utente |
 | Piccolo team / self-hosted | Server aziendale, container Docker | stesso motore, containerizzato | decine di utenti |
 | Prodotto cloud | Kubernetes, GPU dedicate | vLLM/TGI/Triton dietro `RemoteScalableEngine` | migliaia di utenti, multi-tenant |
 | Enterprise | Cluster/VPC dedicato per cliente | come sopra, isolamento fisico | SLA dedicati |

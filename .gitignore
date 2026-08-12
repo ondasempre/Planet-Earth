@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# pesi dei modelli scaricati in locale (Muse Glimmer, GGUF, ...)
+models/

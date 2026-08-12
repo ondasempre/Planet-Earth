@@ -105,16 +105,46 @@ docker compose exec ollama ollama pull llama3.2   # una tantum, scarica il model
 Anche in questa modalità nessun prompt lascia la tua macchina: Ollama gira
 in locale (o nel container accanto), non è un servizio cloud.
 
+### Modalità Muse Glimmer (modello agentico da 30B, sul tuo PC)
+
+[Muse Glimmer](https://research.meta.ai/blog/introducing-muse-glimmer-open-agentic-model)
+è il modello open-weight da 30B di Meta pensato per carichi agentici che
+girano sul dispositivo: multimodale, contesto oltre 128K token, function
+calling nativo, licenza Apache 2.0. Uno script fa tutta l'installazione:
+
+```bash
+./scripts/install_muse_glimmer.sh     # verifica prerequisiti, sceglie il build, scarica e prova
+
+export AI_ENGINE=muse-glimmer
+python -m local_ai.cli                # oppure: uvicorn local_ai.api:app --reload
+```
+
+Lo script sceglie da sé il build giusto (`muse-glimmer:30b-mlx` su Apple
+Silicon, `muse-glimmer:30b` altrove) e avvisa se la macchina ha meno dei
+24 GB di memoria consigliati. In alternativa può scaricare i pesi GGUF
+ufficiali da Hugging Face (`meta-models/Muse-Glimmer-30B-GGUF`) da servire
+con llama.cpp:
+
+```bash
+./scripts/install_muse_glimmer.sh --source hf --quant Q4_K_M
+```
+
+Guida completa — build per piattaforma, requisiti di memoria, variabili di
+configurazione, troubleshooting — in
+[`docs/MUSE_GLIMMER.md`](docs/MUSE_GLIMMER.md).
+
 ## Architettura in breve
 
 ```
 Locale, didattico   Client → CLI/API locale → LocalMicroGPTEngine → modello sul disco
 Locale, capace      Client → CLI/API locale → OllamaEngine → Ollama (Llama/Mistral/Qwen) sul disco
+Locale, agentico    Client → CLI/API locale → MuseGlimmerEngine → Muse Glimmer 30B sul disco
 Cloud (scala)       Client → API gateway → RemoteScalableEngine → cluster K8s (vLLM/TGI) con GPU
 ```
 
 Stessa interfaccia applicativa (`InferenceEngine.generate(prompt)`), motore
-intercambiabile via configurazione (`AI_ENGINE=local` / `AI_ENGINE=remote`).
+intercambiabile via configurazione (`AI_ENGINE=local` / `AI_ENGINE=ollama` /
+`AI_ENGINE=muse-glimmer` / `AI_ENGINE=remote`).
 Dettagli completi, incluso un esempio di deployment Kubernetes con
 autoscaling, in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -123,6 +153,9 @@ autoscaling, in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — come si passa dal
   motore locale a un servizio cloud scalabile e multi-tenant: containerizzazione,
   Kubernetes, model serving (vLLM/TGI/Triton), autoscaling, osservabilità.
+- **[`docs/MUSE_GLIMMER.md`](docs/MUSE_GLIMMER.md)** — installare ed
+  eseguire Muse Glimmer 30B sul proprio PC: build per piattaforma,
+  requisiti di memoria, pesi ufficiali da Hugging Face, troubleshooting.
 - **[`docs/BUSINESS_PROPOSAL.md`](docs/BUSINESS_PROPOSAL.md)** — proposta di
   business pensata per una startup: problema, soluzione, segmenti di mercato,
   modello di pricing a livelli, differenziazione competitiva, roadmap.
@@ -144,10 +177,13 @@ planet-earth/
 │   ├── engine.py           # astrazione locale/Ollama/cloud
 │   ├── cli.py                # chat da terminale
 │   └── api.py                  # API HTTP locale
+├── scripts/
+│   └── install_muse_glimmer.sh   # installa Muse Glimmer 30B in locale
 ├── data/corpus.txt      # corpus di addestramento della demo
 ├── checkpoints/            # modello addestrato (generato da train.py)
 ├── docs/
 │   ├── ARCHITECTURE.md
+│   ├── MUSE_GLIMMER.md
 │   └── BUSINESS_PROPOSAL.md
 ├── tests/
 ├── Dockerfile
@@ -161,6 +197,7 @@ planet-earth/
 - [x] CLI e API HTTP locali
 - [x] Containerizzazione (Dockerfile)
 - [x] Integrazione con modelli locali più capaci (Llama/Mistral/Qwen via Ollama)
+- [x] Supporto a Muse Glimmer 30B (modello agentico multimodale, on-device)
 - [ ] Interfaccia web di chat
 - [ ] RAG (Retrieval-Augmented Generation) su documenti personali
 - [ ] Deployment cloud multi-tenant di riferimento (Kubernetes + vLLM)
