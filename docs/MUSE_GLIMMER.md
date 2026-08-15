@@ -32,10 +32,20 @@ uvicorn local_ai.api:app --reload     # API HTTP locale
 ./scripts/check_muse_glimmer.sh
 ```
 
-Controlla entrambi i percorsi (tag in Ollama, pesi nella cache di Hugging
-Face o GGUF in `models/`), prova una generazione reale e stampa un
-verdetto con i comandi da usare. Non scarica nulla; con `--no-generate`
-salta anche l'inferenza.
+Su Windows, senza WSL o Git Bash, usa la versione PowerShell:
+
+```powershell
+.\scripts\check_muse_glimmer.ps1
+```
+
+Entrambi controllano gli stessi percorsi (tag in Ollama, pesi nella cache
+di Hugging Face o GGUF in `models/`), provano una generazione reale e
+stampano un verdetto con i comandi da usare. Non scaricano nulla; con
+`--no-generate` (`-NoGenerate` in PowerShell) saltano anche l'inferenza.
+
+> Nota per Windows PowerShell 5.1: `&&` non e' un separatore valido, usa
+> `;` per concatenare i comandi. E gli script `.sh` richiedono bash
+> (WSL o Git Bash), non girano in PowerShell.
 
 ## Quale build scegliere
 

@@ -135,6 +135,10 @@ Per sapere se il modello e' gia' installato su una macchina:
 ./scripts/check_muse_glimmer.sh     # presenza, prova di generazione, verdetto
 ```
 
+```powershell
+.\scripts\check_muse_glimmer.ps1   # stessa verifica, su Windows senza WSL
+```
+
 Guida completa — build per piattaforma, requisiti di memoria, variabili di
 configurazione, troubleshooting — in
 [`docs/MUSE_GLIMMER.md`](docs/MUSE_GLIMMER.md).
@@ -185,7 +189,8 @@ planet-earth/
 │   └── api.py                  # API HTTP locale
 ├── scripts/
 │   ├── install_muse_glimmer.sh   # installa Muse Glimmer 30B in locale
-│   └── check_muse_glimmer.sh     # verifica se e' installato e funzionante
+│   ├── check_muse_glimmer.sh     # verifica se e' installato e funzionante
+│   └── check_muse_glimmer.ps1    # come sopra, per Windows PowerShell
 ├── data/corpus.txt      # corpus di addestramento della demo
 ├── checkpoints/            # modello addestrato (generato da train.py)
 ├── docs/
