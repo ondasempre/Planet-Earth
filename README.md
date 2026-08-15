@@ -129,6 +129,12 @@ con llama.cpp:
 ./scripts/install_muse_glimmer.sh --source hf --quant Q4_K_M
 ```
 
+Per sapere se il modello e' gia' installato su una macchina:
+
+```bash
+./scripts/check_muse_glimmer.sh     # presenza, prova di generazione, verdetto
+```
+
 Guida completa — build per piattaforma, requisiti di memoria, variabili di
 configurazione, troubleshooting — in
 [`docs/MUSE_GLIMMER.md`](docs/MUSE_GLIMMER.md).
@@ -178,7 +184,8 @@ planet-earth/
 │   ├── cli.py                # chat da terminale
 │   └── api.py                  # API HTTP locale
 ├── scripts/
-│   └── install_muse_glimmer.sh   # installa Muse Glimmer 30B in locale
+│   ├── install_muse_glimmer.sh   # installa Muse Glimmer 30B in locale
+│   └── check_muse_glimmer.sh     # verifica se e' installato e funzionante
 ├── data/corpus.txt      # corpus di addestramento della demo
 ├── checkpoints/            # modello addestrato (generato da train.py)
 ├── docs/

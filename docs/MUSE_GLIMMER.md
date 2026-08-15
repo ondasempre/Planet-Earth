@@ -26,6 +26,17 @@ python -m local_ai.cli                # chat da terminale
 uvicorn local_ai.api:app --reload     # API HTTP locale
 ```
 
+## Verificare l'installazione
+
+```bash
+./scripts/check_muse_glimmer.sh
+```
+
+Controlla entrambi i percorsi (tag in Ollama, pesi nella cache di Hugging
+Face o GGUF in `models/`), prova una generazione reale e stampa un
+verdetto con i comandi da usare. Non scarica nulla; con `--no-generate`
+salta anche l'inferenza.
+
 ## Quale build scegliere
 
 | Macchina | Comando | Note |
